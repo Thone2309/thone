@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IoT Dashboard - Mạng cảm biến (ELE14102)</title>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #eee;
+        }
+        
+        .header {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            text-align: center;
+            border-bottom: 2px solid #0f4c75;
+        }
+        
+        .header h1 {
+            color: #00d9ff;
+            font-size: 1.8em;
+            margin-bottom: 5px;
+        }
+        
+        .header p {
+            color: #888;
+            font-size: 0.9em;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0, 217, 255, 0.2);
+        }
+        
+        .stat-card .icon {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .stat-card .value {
+            font-size: 2em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .stat-card .label {
+            color: #888;
+            font-size: 0.9em;
+        }
+        
+        .stat-card.temperature .icon { color: #ff6b6b; }
+        .stat-card.temperature .value { color: #ff6b6b; }
+        
+        .stat-card.humidity .icon { color: #4ecdc4; }
+        .stat-card.humidity .value { color: #4ecdc4; }
+        
+        .stat-card.light .icon { color: #ffe66d; }
+        .stat-card.light .value { color: #ffe66d; }
+        
+        .stat-card.nodes .icon { color: #a29bfe; }
+        .stat-card.nodes .value { color: #a29bfe; }
+        
+        .section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .section h2 {
+            color: #00d9ff;
+            margin-bottom: 20px;
+            font-size: 1.3em;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 10px;
+        }
+        
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 25px;
+        }
+        
+        .chart-container {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+            padding: 20px;
+            height: 300px;
+        }
+        
+        .node-selector {
+            margin-bottom: 20px;
+        }
+        
+        .node-selector select {
+            padding: 10px 20px;
+            font-size: 1em;
+            border-radius: 8px;
+            border: 1px solid #0f4c75;
+            background: rgba(0, 0, 0, 0.3);
+            color: #fff;
+            cursor: pointer;
+        }
+        
+        .node-selector select:focus {
+            outline: none;
+            border-color: #00d9ff;
+        }
+        
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        
+        .data-table th,
+        .data-table td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .data-table th {
+            background: rgba(0, 217, 255, 0.1);
+            color: #00d9ff;
+            font-weight: 600;
+        }
+        
+        .data-table tr:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        
+        .status-online {
+            color: #2ed573;
+        }
+        
+        .status-offline {
+            color: #ff4757;
+        }
+        
+        .refresh-btn {
+            background: linear-gradient(135deg, #0f4c75, #00d9ff);
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: transform 0.2s;
+        }
+        
+        .refresh-btn:hover {
+            transform: scale(1.05);
+        }
+        
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-size: 0.85em;
+        }
+        
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .chart-container {
+                height: 250px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🌐 IoT Sensor Dashboard</h1>
+        <p>Học phần: Mạng cảm biến (ELE14102) - PTIT</p>
+    </div>
+    
+    <div class="container">
+        <!-- Thong ke tong quan -->
+        <div class="stats-grid">
+            <div class="stat-card temperature">
+                <div class="icon">🌡️</div>
+                <div class="value" id="current-temp">--</div>
+                <div class="label">Nhiệt độ (°C)</div>
+            </div>
+            <div class="stat-card humidity">
+                <div class="icon">💧</div>
+                <div class="value" id="current-humidity">--</div>
+                <div class="label">Độ ẩm (%)</div>
+            </div>
+            <div class="stat-card light">
+                <div class="icon">☀️</div>
+                <div class="value" id="current-light">--</div>
+                <div class="label">Ánh sáng (lux)</div>
+            </div>
+            <div class="stat-card nodes">
+                <div class="icon">📡</div>
+                <div class="value" id="active-nodes">0</div>
+                <div class="label">Nodes hoạt động</div>
+            </div>
+        </div>
+        
+        <!-- Bieu do -->
+        <div class="section">
+            <h2>📊 Biểu đồ thời gian thực</h2>
+            
+            <div class="node-selector">
+                <label>Chọn Sensor Node: </label>
+                <select id="node-select" onchange="updateCharts()">
+                    <option value="">-- Chọn node --</option>
+                </select>
+                <button class="refresh-btn" onclick="refreshData()">🔄 Làm mới</button>
+            </div>
+            
+            <div class="charts-grid">
+                <div class="chart-container">
+                    <canvas id="tempChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <canvas id="humidityChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <canvas id="lightChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Bang du lieu -->
+        <div class="section">
+            <h2>📋 Dữ liệu gần nhất</h2>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Node ID</th>
+                        <th>Nhiệt độ (°C)</th>
+                        <th>Độ ẩm (%)</th>
+                        <th>Ánh sáng (lux)</th>
+                        <th>Thời gian</th>
+                    </tr>
+                </thead>
+                <tbody id="data-table-body">
+                    <tr>
+                        <td colspan="5" style="text-align: center;">Đang tải dữ liệu...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Danh sach nodes -->
+        <div class="section">
+            <h2>🖥️ Trạng thái Sensor Nodes</h2>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Node ID</th>
+                        <th>Trạng thái</th>
+                        <th>Lần hoạt động cuối</th>
+                        <th>Tổng số tin nhắn</th>
+                    </tr>
+                </thead>
+                <tbody id="nodes-table-body">
+                    <tr>
+                        <td colspan="4" style="text-align: center;">Đang tải...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <div class="footer">
+        <p>© 2024 - Học viện Công nghệ Bưu chính Viễn thông (PTIT)</p>
+        <p>Khoa Kỹ thuật Điện tử 2 - Học phần ELE14102</p>
+    </div>
+    
+    <script>
+        // Khoi tao bieu do
+        let tempChart, humidityChart, lightChart;
+        let selectedNode = '';
+        
+        // Cau hinh chung cho bieu do
+        const chartConfig = {
+            type: 'line',
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { color: '#fff' }
+                    }
+                },
+                scales: {
+                    x: {
+                        ticks: { color: '#888' },
+                        grid: { color: 'rgba(255,255,255,0.1)' }
+                    },
+                    y: {
+                        ticks: { color: '#888' },
+                        grid: { color: 'rgba(255,255,255,0.1)' }
+                    }
+                },
+                animation: {
+                    duration: 500
+                }
+            }
+        };
+        
+        // Khoi tao bieu do nhiet do
+        function initCharts() {
+            const tempCtx = document.getElementById('tempChart').getContext('2d');
+            tempChart = new Chart(tempCtx, {
+                ...chartConfig,
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Nhiệt độ (°C)',
+                        data: [],
+                        borderColor: '#ff6b6b',
+                        backgroundColor: 'rgba(255, 107, 107, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                }
+            });
+            
+            const humidityCtx = document.getElementById('humidityChart').getContext('2d');
+            humidityChart = new Chart(humidityCtx, {
+                ...chartConfig,
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Độ ẩm (%)',
+                        data: [],
+                        borderColor: '#4ecdc4',
+                        backgroundColor: 'rgba(78, 205, 196, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                }
+            });
+            
+            const lightCtx = document.getElementById('lightChart').getContext('2d');
+            lightChart = new Chart(lightCtx, {
+                ...chartConfig,
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Ánh sáng (lux)',
+                        data: [],
+                        borderColor: '#ffe66d',
+                        backgroundColor: 'rgba(255, 230, 109, 0.1)',
+                        fill: true,
+                        tension: 0.4
+                    }]
+                }
+            });
+        }
+        
+        // Cap nhat danh sach nodes
+        async function updateNodeList() {
+            try {
+                const response = await fetch('/api/nodes');
+                const nodes = await response.json();
+                
+                const select = document.getElementById('node-select');
+                const currentValue = select.value;
+                
+                // Xoa options cu (giu lai option dau tien)
+                while (select.options.length > 1) {
+                    select.remove(1);
+                }
+                
+                // Them options moi
+                nodes.forEach(node => {
+                    const option = document.createElement('option');
+                    option.value = node.node_id;
+                    option.textContent = `${node.node_id} (${node.status})`;
+                    select.appendChild(option);
+                });
+                
+                // Khoi phuc gia tri da chon
+                if (currentValue) {
+                    select.value = currentValue;
+                }
+                
+                // Cap nhat bang nodes
+                const tbody = document.getElementById('nodes-table-body');
+                if (nodes.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">Chưa có node nào</td></tr>';
+                } else {
+                    tbody.innerHTML = nodes.map(node => `
+                        <tr>
+                            <td>${node.node_id}</td>
+                            <td class="${node.status === 'online' ? 'status-online' : 'status-offline'}">
+                                ${node.status === 'online' ? '🟢 Online' : '🔴 Offline'}
+                            </td>
+                            <td>${formatTimestamp(node.last_seen)}</td>
+                            <td>${node.total_messages || 0}</td>
+                        </tr>
+                    `).join('');
+                }
+                
+                // Cap nhat so nodes
+                const activeNodes = nodes.filter(n => n.status === 'online').length;
+                document.getElementById('active-nodes').textContent = activeNodes;
+                
+            } catch (error) {
+                console.error('Loi cap nhat danh sach nodes:', error);
+            }
+        }
+        
+        // Cap nhat bang du lieu
+        async function updateDataTable() {
+            try {
+                const response = await fetch('/api/latest?limit=10');
+                const data = await response.json();
+                
+                const tbody = document.getElementById('data-table-body');
+                
+                if (data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;">Chưa có dữ liệu</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = data.map(record => `
+                    <tr>
+                        <td>${record.node_id}</td>
+                        <td>${record.temperature?.toFixed(1) || '--'}</td>
+                        <td>${record.humidity?.toFixed(1) || '--'}</td>
+                        <td>${record.light || '--'}</td>
+                        <td>${formatTimestamp(record.timestamp)}</td>
+                    </tr>
+                `).join('');
+                
+                // Cap nhat gia tri hien tai
+                if (data.length > 0) {
+                    const latest = data[0];
+                    document.getElementById('current-temp').textContent = 
+                        latest.temperature?.toFixed(1) || '--';
+                    document.getElementById('current-humidity').textContent = 
+                        latest.humidity?.toFixed(1) || '--';
+                    document.getElementById('current-light').textContent = 
+                        latest.light || '--';
+                }
+                
+            } catch (error) {
+                console.error('Loi cap nhat bang du lieu:', error);
+            }
+        }
+        
+        // Cap nhat bieu do
+        async function updateCharts() {
+            selectedNode = document.getElementById('node-select').value;
+            
+            if (!selectedNode) {
+                // Xoa du lieu neu khong chon node
+                tempChart.data.labels = [];
+                tempChart.data.datasets[0].data = [];
+                humidityChart.data.labels = [];
+                humidityChart.data.datasets[0].data = [];
+                lightChart.data.labels = [];
+                lightChart.data.datasets[0].data = [];
+                
+                tempChart.update();
+                humidityChart.update();
+                lightChart.update();
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/chart/${selectedNode}?limit=50`);
+                const data = await response.json();
+                
+                // Cap nhat bieu do nhiet do
+                tempChart.data.labels = data.labels;
+                tempChart.data.datasets[0].data = data.temperature;
+                tempChart.update();
+                
+                // Cap nhat bieu do do am
+                humidityChart.data.labels = data.labels;
+                humidityChart.data.datasets[0].data = data.humidity;
+                humidityChart.update();
+                
+                // Cap nhat bieu do anh sang
+                lightChart.data.labels = data.labels;
+                lightChart.data.datasets[0].data = data.light;
+                lightChart.update();
+                
+            } catch (error) {
+                console.error('Loi cap nhat bieu do:', error);
+            }
+        }
+        
+        // Lam moi du lieu
+        function refreshData() {
+            updateNodeList();
+            updateDataTable();
+            updateCharts();
+        }
+        
+        // Format timestamp
+        function formatTimestamp(timestamp) {
+            if (!timestamp) return '--';
+            try {
+                const date = new Date(timestamp);
+                return date.toLocaleString('vi-VN');
+            } catch {
+                return timestamp;
+            }
+        }
+        
+        // Khoi tao khi trang tai xong
+        document.addEventListener('DOMContentLoaded', function() {
+            initCharts();
+            refreshData();
+            
+            // Tu dong cap nhat moi 3 giay
+            setInterval(refreshData, 3000);
+        });
+    </script>
+</body>
+</html>

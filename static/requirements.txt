@@ -1,0 +1,15 @@
+# requirements.txt
+# Thu vien Python can thiet cho bai lab IoT
+# Hoc phan: Mang cam bien (ELE14102)
+
+# MQTT client
+paho-mqtt>=1.6.0
+
+# Flask web framework
+Flask>=2.3.0
+
+# MySQL connector (tuy chon - chi can neu dung MySQL)
+PyMySQL>=1.1.0
+
+# Utilities
+python-dateutil>=2.8.0
